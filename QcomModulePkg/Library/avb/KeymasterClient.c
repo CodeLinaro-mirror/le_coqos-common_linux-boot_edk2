@@ -26,10 +26,12 @@
  * IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-// Changes from Qualcomm Innovation Center, Inc. are provided
-// under the following license:
-// Copyright (c) 2022-2024 Qualcomm Innovation Center, Inc. All rights reserved.
-// SPDX-License-Identifier: BSD-3-Clause-Clear
+/*
+ * Changes from Qualcomm Technologies, Inc. are provided under the following license:
+ *
+ * Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
+ * SPDX-License-Identifier: BSD-3-Clause-Clear
+ */
 
 #include "KeymasterClient.h"
 #include "VerifiedBoot.h"
@@ -206,6 +208,7 @@ KeyMasterStartApp (KMHandle *Handle)
     return Status;
   }
 
+#ifndef HOS_VIRT
   Status = Handle->QseeComProtocol->QseecomStartApp (
       Handle->QseeComProtocol, "keymaster", &(Handle->AppId));
   if (Status != EFI_SUCCESS) {
@@ -213,7 +216,9 @@ KeyMasterStartApp (KMHandle *Handle)
             "KeyMasterStartApp: QseecomStartApp failed status: %r\n", Status));
     return Status;
   }
-
+#else
+  Handle->AppId = 1;
+#endif // HOS_VIRT
   DEBUG ((EFI_D_VERBOSE, "keymaster app id %d\n", Handle->AppId));
 
   Req.CmdId = KEYMASTER_GET_VERSION;
