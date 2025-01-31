@@ -29,40 +29,11 @@
  * ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
- /*
- * Changes from Qualcomm Innovation Center are provided under the following license:
+/*
+ * Changes from Qualcomm Technologies, Inc. are provided under the following license:
  *
- * Copyright (c) 2022-2024 Qualcomm Innovation Center, Inc. All rights reserved.
- *
- *  Redistribution and use in source and binary forms, with or without
- *  modification, are permitted (subject to the limitations in the
- *  disclaimer below) provided that the following conditions are met:
- *
- *      * Redistributions of source code must retain the above copyright
- *        notice, this list of conditions and the following disclaimer.
- *
- *      * Redistributions in binary form must reproduce the above
- *        copyright notice, this list of conditions and the following
- *        disclaimer in the documentation and/or other materials provided
- *        with the distribution.
- *
- *      * Neither the name of Qualcomm Innovation Center, Inc. nor the names of its
- *        contributors may be used to endorse or promote products derived
- *        from this software without specific prior written permission.
- *
- *  NO EXPRESS OR IMPLIED LICENSES TO ANY PARTY'S PATENT RIGHTS ARE
- *  GRANTED BY THIS LICENSE. THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT
- *  HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED
- *   WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF
- *  MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED.
- *  IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR
- *  ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
- *  DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE
- *  GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
- *  INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER
- *  IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR
- *  OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN
- *  IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ * Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
+ * SPDX-License-Identifier: BSD-3-Clause-Clear
  */
 
 #include <Library/DeviceInfo.h>
@@ -72,6 +43,7 @@
 #include <Library/VerifiedBootMenu.h>
 #include <Library/HypervisorMvCalls.h>
 #include <Library/Rtic.h>
+#include <Library/FdtRw.h>
 #include <Protocol/EFIMdtp.h>
 #include <Protocol/EFIScmModeSwitch.h>
 #include <Protocol/EFIRmVm.h>
@@ -555,6 +527,55 @@ GetNumberOfPages (UINT32 ImageSize, UINT32 PageSize)
    return (ImageSize + PageSize - 1) / PageSize;
 }
 
+#ifdef HOS_VIRT
+STATIC EFI_STATUS
+ApplyHosDtOverlay (VOID *Fdt, BootParamlist *BootParamlistPtr) {
+  INT32 NodeOffset;
+  INT32 PropLen;
+  CONST CHAR8 *PropVal = NULL;
+  UINT32 NewCmdLineLen = 0;
+  UINTN MaxCmdLineLen = BOOT_ARGS_SIZE +
+                        BOOT_EXTRA_ARGS_SIZE + VENDOR_BOOT_ARGS_SIZE;
+  VOID *HosFdt = (VOID *)PcdGet64 (PcdHosDeviceTreeAddress);
+
+  if (Fdt == NULL || BootParamlistPtr == NULL) {
+    DEBUG ((DEBUG_ERROR, "Invalid parameter\n"));
+    return EFI_INVALID_PARAMETER;
+  }
+
+  if (HosFdt == NULL) {
+    DEBUG ((DEBUG_ERROR, "Invalid HosDt address\n"));
+    return EFI_INVALID_PARAMETER;
+  }
+
+  if (0 != fdt_overlay_apply(Fdt, HosFdt)) {
+    DEBUG ((DEBUG_ERROR, "Fail to apply HOS Dt overlay\n"));
+    return EFI_LOAD_ERROR;
+  }
+
+  /* append bootargs_ext to bootargs */
+  NodeOffset = FdtPathOffset (Fdt, "/chosen");
+  PropVal = fdt_getprop (Fdt, NodeOffset, "bootargs_ext", &PropLen);
+
+  if (PropVal == NULL) {
+    DEBUG ((DEBUG_ERROR, "No bootargs_ext property\n"));
+    return EFI_SUCCESS;
+  }
+
+  NewCmdLineLen = AsciiStrLen (BootParamlistPtr->CmdLine) + PropLen + 1;
+
+  if (NewCmdLineLen > MaxCmdLineLen) {
+    DEBUG ((DEBUG_ERROR, "No space for bootargs_ext append\n"));
+    return EFI_BUFFER_TOO_SMALL;
+  }
+
+  AsciiStrCatS (BootParamlistPtr->CmdLine, MaxCmdLineLen, " ");
+  AsciiStrCatS (BootParamlistPtr->CmdLine, MaxCmdLineLen, PropVal);
+
+  return EFI_SUCCESS;
+}
+#endif
+
 STATIC EFI_STATUS
 DTBImgCheckAndAppendDT (BootInfo *Info, BootParamlist *BootParamlistPtr)
 {
@@ -562,7 +583,7 @@ DTBImgCheckAndAppendDT (BootInfo *Info, BootParamlist *BootParamlistPtr)
   VOID *NextDtHdr = NULL;
   VOID *BoardDtb = NULL;
   VOID *SocDtb = NULL;
-#ifndef AUTO_VIRT_ABL
+#if !defined(AUTO_VIRT_ABL) && !defined(HOS_VIRT)
   VOID *OverrideDtb = NULL;
 #endif
   VOID *Dtb;
@@ -742,6 +763,8 @@ DTBImgCheckAndAppendDT (BootInfo *Info, BootParamlist *BootParamlistPtr)
       SetVmDisable ();
     }
   } else {
+
+#ifndef HOS_VIRT
 #ifdef AUTO_VIRT_ABL
     /* For ABL running in a VM, we fetch SOC device tree address
      * from virtialized UEFI directly.
@@ -767,6 +790,27 @@ DTBImgCheckAndAppendDT (BootInfo *Info, BootParamlist *BootParamlistPtr)
       return EFI_NOT_FOUND;
     }
 #endif
+#else // HOS_VIRT
+    /* TODO - read vendor dtb first and allocate new only if not exist */
+    VOID *FdtBase = AllocateZeroPool(0x10000);
+
+    if (FdtBase == NULL) {
+      DEBUG ((DEBUG_ERROR, "Fail to allocate memory\n"));
+      return EFI_OUT_OF_RESOURCES;
+    }
+
+    if (0 != fdt_create_empty_tree(FdtBase, 0x10000)) {
+      DEBUG ((DEBUG_ERROR, "Fail to create empty device tree\n"));
+      return EFI_OUT_OF_RESOURCES;
+    }
+
+    SocDtb = FdtBase;
+
+    Status = ApplyHosDtOverlay (SocDtb, BootParamlistPtr);
+    if (Status != EFI_SUCCESS) {
+      return Status;
+    }
+#endif // HOS_VIRT
 
     /*Check do we really need to gothrough DTBO or not*/
     DtboCheckNeeded = GetDtboNeeded ();
@@ -830,7 +874,7 @@ DTBImgCheckAndAppendDT (BootInfo *Info, BootParamlist *BootParamlistPtr)
       }
     }
 
-#ifndef AUTO_VIRT_ABL
+#if !defined(AUTO_VIRT_ABL) && !defined(HOS_VIRT)
     // Only enabled to debug builds.
     if (!TargetBuildVariantUser ()) {
       Status = GetOvrdDtb (&OverrideDtb);
@@ -1883,6 +1927,9 @@ BootLinux (BootInfo *Info)
   if (BootCpuSelectionEnabled ()) {
     SetLinuxBootCpu (BootCpuId);
   }
+
+  DEBUG ((EFI_D_VERBOSE, "Device Tree Final Size: %u\n",
+          fdt_totalsize(BootParamlistPtr.DeviceTreeLoadAddr)));
 
   DEBUG ((EFI_D_INFO, "\nShutting Down UEFI Boot Services: %lu ms\n",
           GetTimerCountms ()));
