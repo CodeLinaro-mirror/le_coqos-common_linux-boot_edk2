@@ -62,6 +62,7 @@ STATIC struct FstabNode FstabTable = {"/firmware/android/fstab", "dev",
 STATIC struct FstabNode DynamicFstabTable = {"/firmware/android/fstab",
                                               "status",
                                               ""};
+#ifndef HOS_VIRT
 STATIC struct DisplaySplashBufferInfo splashBuf;
 STATIC UINTN splashBufSize = sizeof (splashBuf);
 
@@ -80,6 +81,7 @@ PrintSplashMemInfo (CONST CHAR8 *data, INT32 datalen)
   DEBUG ((EFI_D_VERBOSE, "reg = <0x%08x 0x%08x 0x%08x 0x%08x>\n", val[0],
           val[1], val[2], val[3]));
 }
+#endif
 
 STATIC EFI_STATUS
 GetDDRInfo (struct ddr_details_entry_info *DdrInfo,  UINT64 *Revision)
@@ -168,6 +170,7 @@ GetRandomSeed (UINT64 *RandomSeed)
   return Status;
 }
 
+#ifndef HOS_VIRT
 STATIC VOID
 DisableDisplay (VOID)
 {
@@ -508,6 +511,7 @@ UpdateDemuraInfo (VOID *fdt)
 
   return Status;
 }
+#endif
 
 UINT32
 fdt_check_header_ext (VOID *fdt)
@@ -1137,6 +1141,7 @@ GetDDrRegionsInfo (struct ddr_regions_data_info *DdrRegionsInfo)
   return Status;
 }
 
+#ifndef HOS_VIRT
 STATIC INT32 AddDDrRegionNode (VOID *Fdt)
 {
   INT32 Offset;
@@ -1292,6 +1297,7 @@ AddDDrRegion (VOID *Fdt)
 
   return EFI_SUCCESS;
 }
+#endif
 
 UINT8 GetDDRNumRank ()
 {
@@ -1511,10 +1517,12 @@ UpdateDeviceTree (VOID *fdt,
 
 OutofUpdateRankChannel:
 
+#ifndef HOS_VIRT
   UpdateSplashMemInfo (fdt);
   UpdateDemuraInfo (fdt);
   UpdatePLLCodesInfo (fdt);
   UpdateRamDumpMemInfo (fdt);
+#endif
 
   /* Get offset of the chosen node */
   ret = FdtPathOffset (fdt, "/chosen");
@@ -1600,6 +1608,7 @@ OutofUpdateRankChannel:
   DEBUG ((EFI_D_VERBOSE, "End DT fstab node update: %lu ms\n",
           GetTimerCountms ()));
 
+#ifndef HOS_VIRT
   /* Check partial goods*/
   if (FixedPcdGetBool (EnablePartialGoods)) {
     ret = UpdatePartialGoodsNode (fdt);
@@ -1627,6 +1636,7 @@ OutofUpdateRankChannel:
                            GetTimerCountms ()));
     }
   }
+#endif
 
   fdt_pack (fdt);
 
