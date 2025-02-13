@@ -1810,12 +1810,12 @@ BootLinux (BootInfo *Info)
     }
  }
 
-  DEBUG ((EFI_D_VERBOSE, "Kernel Load Address: 0x%x\n",
+  DEBUG ((EFI_D_VERBOSE, "Kernel Load Address: 0x%lx\n",
                                         BootParamlistPtr.KernelLoadAddr));
   DEBUG ((EFI_D_VERBOSE, "Kernel Size Actual: 0x%x\n",
                                       BootParamlistPtr.KernelSizeActual));
   DEBUG ((EFI_D_VERBOSE, "Second Size Actual: 0x%x\n", SecondSizeActual));
-  DEBUG ((EFI_D_VERBOSE, "Ramdisk Load Address: 0x%x\n",
+  DEBUG ((EFI_D_VERBOSE, "Ramdisk Load Address: 0x%lx\n",
                                        BootParamlistPtr.RamdiskLoadAddr));
   DEBUG ((EFI_D_VERBOSE, "Ramdisk Size Actual: 0x%x\n", RamdiskSizeActual));
   DEBUG ((EFI_D_VERBOSE, "Ramdisk Offset: 0x%x\n",
@@ -1827,7 +1827,7 @@ BootLinux (BootInfo *Info)
   }
 #endif
   DEBUG (
-      (EFI_D_VERBOSE, "Device Tree Load Address: 0x%x\n",
+      (EFI_D_VERBOSE, "Device Tree Load Address: 0x%lx\n",
                              BootParamlistPtr.DeviceTreeLoadAddr));
 
   if (AsciiStrStr (BootParamlistPtr.CmdLine, "root=")) {
@@ -2416,6 +2416,10 @@ GetImage (CONST BootInfo *Info,
                        AsciiStrLen (ImageName))) {
       *ImageBuffer = Info->Images[LoadedIndex].ImageBuffer;
       *ImageSize = Info->Images[LoadedIndex].ImageSize;
+
+      DEBUG ((EFI_D_VERBOSE, "Index %u, Name: %a, Addr: 0x%lx, Size: 0x%x\n",
+              LoadedIndex, ImageName, Info->Images[LoadedIndex].ImageBuffer,
+              Info->Images[LoadedIndex].ImageSize));
       return EFI_SUCCESS;
     }
   }
