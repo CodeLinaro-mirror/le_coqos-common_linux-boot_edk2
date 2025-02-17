@@ -49,7 +49,9 @@ TxMpdatatoQhee (UINT64 *MpDataAddr, size_t MpDataSize)
   STATIC BOOLEAN Hyp_Call_Done = FALSE;
   QCOM_SCM_PROTOCOL *QcomScmProtocol = NULL;
   UINT64 Parameters[SCM_MAX_NUM_PARAMETERS] = {0};
+#ifndef HOS_VIRT
   UINT64 Results[SCM_MAX_NUM_RESULTS] = {0};
+#endif
   UINT64 KernelLoadAddr;
   HypNotifyRticDtb *HypNotify = (HypNotifyRticDtb *)Parameters;
 
@@ -88,14 +90,14 @@ TxMpdatatoQhee (UINT64 *MpDataAddr, size_t MpDataSize)
       (MpDataSize > 0)) {
     WriteBackInvalidateDataCacheRange ((VOID*)MpDataAddr, MpDataSize);
   }
-
+#ifndef HOS_VIRT
   /* Make ScmSipSysCall */
   Status = QcomScmProtocol->ScmSipSysCall (
       QcomScmProtocol, HYP_NOTIFY_RTIC_DTB_LOCATION,
       HYP_NOTIFY_RTIC_DTB_LOCATION_PARAM_ID, Parameters, Results);
   if (EFI_ERROR (Status))
     DEBUG ((EFI_D_ERROR, "ScmSipSysCall() failed, Status = (0x%x)\n", Status));
-
+#endif
   return;
 }
 
