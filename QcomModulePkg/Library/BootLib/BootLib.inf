@@ -111,6 +111,7 @@
         Bootconfig.c
 	EarlyEthernet.c
 	EarlyUsbInit.c
+	DeviceInfoVirt.c
 
 [Packages]
 	ArmPkg/ArmPkg.dec
