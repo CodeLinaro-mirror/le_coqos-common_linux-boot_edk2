@@ -46,6 +46,14 @@
 #include <Uefi/UefiSpec.h>
 #include <VerifiedBoot.h>
 
+#ifdef HOS_VIRT
+#include <Library/AndroidBootCtlLib.h>
+#include <Library/AndroidBootMisc.h>
+
+STATIC BOOLEAN CurrentIsSuccessful = FALSE;
+STATIC INTN    CurrentActiveSlot = -1;
+#endif
+
 STATIC BOOLEAN FlashingGpt;
 STATIC BOOLEAN ParseSecondaryGpt;
 struct StoragePartInfo Ptable[MAX_LUNS];
@@ -1254,6 +1262,7 @@ UpdatePartitionTable (UINT8 *GptImage,
   return Status;
 }
 
+#ifndef HOS_VIRT
 STATIC CONST struct PartitionEntry *
 GetPartitionEntry (CHAR16 *Partition)
 {
@@ -1267,6 +1276,7 @@ GetPartitionEntry (CHAR16 *Partition)
   }
   return &PtnEntries[Index];
 }
+#endif
 
 STATIC struct PartitionEntry *
 GetBootPartitionEntry (Slot *BootSlot)
@@ -1295,6 +1305,12 @@ GetBootPartitionEntry (Slot *BootSlot)
   return &PtnEntries[Index];
 }
 
+#ifdef HOS_VIRT
+BOOLEAN IsCurrentSlotBootable (VOID)
+{
+  return CurrentIsSuccessful;
+}
+#else
 BOOLEAN IsCurrentSlotBootable (VOID)
 {
   Slot CurrentSlot = {{0}};
@@ -1325,6 +1341,7 @@ BOOLEAN IsCurrentSlotBootable (VOID)
   DEBUG ((EFI_D_VERBOSE, "Slot %s is unbootable \n", CurrentSlot.Suffix));
   return FALSE;
 }
+#endif
 
 BOOLEAN
 IsSuffixEmpty (Slot *CheckSlot)
@@ -1444,6 +1461,19 @@ GetActiveSlot (Slot *ActiveSlot)
     DEBUG ((EFI_D_ERROR, "GetActiveSlot: bad parameter\n"));
     return EFI_INVALID_PARAMETER;
   }
+
+#ifdef HOS_VIRT
+  INTN SlotIndex = CurrentActiveSlot;
+
+  if (SlotIndex != 0 && SlotIndex != 1) {
+    DEBUG ((EFI_D_ERROR, "GetActiveSlot: invalid slot %d\n", SlotIndex));
+    return EFI_NOT_FOUND;
+  }
+  GUARD (StrnCpyS (ActiveSlot->Suffix, ARRAY_SIZE (ActiveSlot->Suffix),
+                  Slots[SlotIndex].Suffix, StrLen (Slots[SlotIndex].Suffix)));
+
+  return Status;
+#endif
 
   for (UINTN SlotIndex = 0; SlotIndex < ARRAY_SIZE (Slots); SlotIndex++) {
     struct PartitionEntry *BootPartition =
@@ -1622,6 +1652,7 @@ SetActiveSlot (Slot *NewSlot, BOOLEAN ResetSuccessBit)
   return EFI_SUCCESS;
 }
 
+#ifndef HOS_VIRT
 EFI_STATUS HandleActiveSlotUnbootable (BOOLEAN ForceBootAlternateSlot)
 {
   EFI_STATUS Status = EFI_SUCCESS;
@@ -1690,6 +1721,56 @@ EFI_STATUS HandleActiveSlotUnbootable (BOOLEAN ForceBootAlternateSlot)
 
   return EFI_LOAD_ERROR;
 }
+#else // HOS_VIRT
+EFI_STATUS HandleActiveSlotUnbootable (BOOLEAN ForceBootAlternateSlot)
+{
+  EFI_STATUS                Status = EFI_SUCCESS;
+  EFI_DEVICE_PATH_PROTOCOL  *MiscPartitionPath = NULL;
+  SLOT_METADATA             SlotData;
+  UINTN                     ActiveSlot = CurrentActiveSlot;
+  UINTN                     AlternateSlot;
+
+  MiscPartitionPath = GetMiscDevicePath ();
+
+  if (MiscPartitionPath == NULL) {
+    DEBUG ((DEBUG_ERROR, "Misc partition not found!\n"));
+    return EFI_NO_MEDIA;
+  }
+
+  Status = SetAndroidBootSlotUnbootable (MiscPartitionPath, ActiveSlot);
+
+  if (Status != EFI_SUCCESS) {
+    DEBUG ((EFI_D_ERROR, "Failed to set slot %d ubootable: (%r)\n",
+            ActiveSlot, Status));
+    return Status;
+  }
+
+  AlternateSlot = !ActiveSlot;
+
+  Status = GetAndroidBootSlotInfo (MiscPartitionPath, AlternateSlot,
+                                   &SlotData);
+  if (Status != EFI_SUCCESS) {
+    DEBUG ((EFI_D_ERROR, "Failed to get slot %d data: (%r)\n",
+            AlternateSlot, Status));
+    return Status;
+  }
+
+  if ((SlotData.Priority > 0 && SlotData.SuccessfulBoot == 1) ||
+       ForceBootAlternateSlot) {
+    DEBUG ((EFI_D_INFO, "Alternate Slot %d is bootable\n", AlternateSlot));
+    DEBUG ((EFI_D_INFO, "HandleActiveSlotUnbootable: Rebooting\n"));
+    gRT->ResetSystem (EfiResetCold, EFI_SUCCESS, 0, NULL);
+
+    // Shouldn't get here
+    DEBUG ((EFI_D_ERROR, "HandleActiveSlotUnbootable: "
+                         "gRT->Resetystem didn't work\n"));
+    return EFI_LOAD_ERROR;
+  }
+
+  return EFI_LOAD_ERROR;
+}
+
+#endif // HOS_VIRT
 
 EFI_STATUS ClearUnbootable (VOID)
 {
@@ -1714,6 +1795,7 @@ EFI_STATUS ClearUnbootable (VOID)
   return EFI_SUCCESS;
 }
 
+#ifndef HOS_VIRT
 STATIC EFI_STATUS
 ValidateSlotGuids (Slot *BootableSlot)
 {
@@ -1794,7 +1876,7 @@ FindBootableSlot (Slot *BootableSlot)
 
   GUARD (GetActiveSlot (BootableSlot));
 
-#if defined(AUTO_VIRT_ABL) || defined(HOS_VIRT)
+#ifdef AUTO_VIRT_ABL
   return Status;
 #endif
   /* Validate Active Slot is bootable */
@@ -1850,6 +1932,51 @@ out:
   }
   return Status;
 }
+#else // HOS_VIRT
+EFI_STATUS
+FindBootableSlot (Slot *BootableSlot)
+{
+  EFI_STATUS                     Status;
+  EFI_DEVICE_PATH_PROTOCOL       *MiscPartitionPath = NULL;
+  INTN                           SlotIndex = -1;
+  Slot                           Slots[] = {{L"_a"}, {L"_b"}};
+  SLOT_METADATA                  SlotData;
+
+  MiscPartitionPath = GetMiscDevicePath ();
+
+  if (MiscPartitionPath == NULL) {
+    DEBUG ((DEBUG_ERROR, "Misc partition not found!\n"));
+    return EFI_NO_MEDIA;
+  }
+
+  SlotIndex = GetAndroidBootSlotIndex (MiscPartitionPath);
+  if ((SlotIndex != 0) && (SlotIndex != 1)) {
+    DEBUG ((DEBUG_ERROR, "Invalid slot index %d!\n", SlotIndex));
+    return EFI_NO_MEDIA;
+  }
+
+  DEBUG ((DEBUG_INFO, "Booting from slot '%c'\n", (CHAR16)(SlotIndex+'a')));
+
+  GUARD (StrnCpyS (BootableSlot->Suffix, ARRAY_SIZE (BootableSlot->Suffix),
+                   Slots[SlotIndex].Suffix, StrLen (Slots[SlotIndex].Suffix)));
+
+  Status = GetAndroidBootSlotInfo (MiscPartitionPath, SlotIndex, &SlotData);
+
+  if (Status != EFI_SUCCESS) {
+    DEBUG ((DEBUG_ERROR, "Failed to get slot %d information: %r\n",
+            SlotIndex, Status));
+    return Status;
+  }
+
+  CurrentIsSuccessful = SlotData.SuccessfulBoot;
+
+  DEBUG ((DEBUG_INFO, "Slot successful: %u\n", CurrentIsSuccessful));
+
+  CurrentActiveSlot = SlotIndex;
+
+  return EFI_SUCCESS;
+}
+#endif // HOS_VIRT
 
 /* This functions should be called only if header revision > 0 */
 STATIC EFI_STATUS GetRecoveryDtboInfo (BootInfo *Info,

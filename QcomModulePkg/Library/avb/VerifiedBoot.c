@@ -27,9 +27,8 @@
  */
 
 /*
- * Changes from Qualcomm Innovation Center, Inc. are provided
- * under the following license:
- * Copyright (c) 2022-2024 Qualcomm Innovation Center, Inc. All rights reserved.
+ * Changes from Qualcomm Technologies, Inc. are provided under the following license:
+ * Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
  * SPDX-License-Identifier: BSD-3-Clause-Clear
  */
 
@@ -2065,6 +2064,16 @@ LoadImageAndAuth (BootInfo *Info, BOOLEAN HibernationResume,
     return EFI_INVALID_PARAMETER;
   }
 
+#ifdef HOS_VIRT
+  Slot CurrentSlot = {{0}};
+
+  GUARD (FindBootableSlot (&CurrentSlot));
+  if (IsSuffixEmpty (&CurrentSlot)) {
+    DEBUG ((EFI_D_ERROR, "No bootable slot\n"));
+    return EFI_LOAD_ERROR;
+  }
+#endif
+
   if (Info->FlashlessBoot) {
     goto get_ptn_name;
   }
@@ -2154,6 +2163,7 @@ get_ptn_name:
                 StrLen (L"boot")));
     }
   } else {
+#ifndef HOS_VIRT
     Slot CurrentSlot = {{0}};
 
     GUARD (FindBootableSlot (&CurrentSlot));
@@ -2161,6 +2171,7 @@ get_ptn_name:
       DEBUG ((EFI_D_ERROR, "No bootable slot\n"));
       return EFI_LOAD_ERROR;
     }
+#endif
 
     if (IsDynamicPartitionSupport () &&
           Info->BootIntoRecovery &&
