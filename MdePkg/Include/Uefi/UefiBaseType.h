@@ -8,6 +8,12 @@ SPDX-License-Identifier: BSD-2-Clause-Patent
 
 **/
 
+/*
+ * Changes from Qualcomm Technologies, Inc. are provided under the following license:
+ * Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
+ * SPDX-License-Identifier: BSD-3-Clause-Clear
+ */
+
 #ifndef __UEFI_BASETYPE_H__
 #define __UEFI_BASETYPE_H__
 
@@ -142,6 +148,7 @@ typedef union {
 #define EFI_INVALID_LANGUAGE      RETURN_INVALID_LANGUAGE
 #define EFI_COMPROMISED_DATA      RETURN_COMPROMISED_DATA
 #define EFI_HTTP_ERROR            RETURN_HTTP_ERROR
+#define EFI_DEVICE_MAGIC_MISMATCH RETURN_DEVICE_MAGIC_MISMATCH
 
 #define EFI_WARN_UNKNOWN_GLYPH    RETURN_WARN_UNKNOWN_GLYPH
 #define EFI_WARN_DELETE_FAILURE   RETURN_WARN_DELETE_FAILURE

@@ -12,6 +12,11 @@ SPDX-License-Identifier: BSD-2-Clause-Patent
 
 **/
 
+/*
+ * Changes from Qualcomm Technologies, Inc. are provided under the following license:
+ * Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
+ * SPDX-License-Identifier: BSD-3-Clause-Clear
+ */
 
 #ifndef __BASE_H__
 #define __BASE_H__
@@ -1167,6 +1172,11 @@ typedef UINTN RETURN_STATUS;
 /// A HTTP error occurred during the network operation.
 ///
 #define RETURN_HTTP_ERROR            ENCODE_ERROR (35)
+
+///
+/// A mismatch in the device magic.
+///
+#define RETURN_DEVICE_MAGIC_MISMATCH  ENCODE_ERROR (36)
 
 ///
 /// The string contained one or more characters that

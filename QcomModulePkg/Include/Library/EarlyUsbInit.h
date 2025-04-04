@@ -27,10 +27,9 @@
 */
 
 /*
- * Changes from Qualcomm Innovation Center are provided under the following license:
- *
- * Copyright (c) 2023 Qualcomm Innovation Center, Inc. All rights reserved.
- * SPDX-License-Identifier: BSD-3-Clause-Clear.
+ * Changes from Qualcomm Technologies, Inc. are provided under the following license:
+ * Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
+ * SPDX-License-Identifier: BSD-3-Clause-Clear
  */
 
 #ifndef __EARLY_USB_INIT__
@@ -41,14 +40,22 @@
 #define USB_COMPOSITION_PARTITION_NAME L"usb_qti"
 
 #define USB_PID_SZ     5
+#define USB_MAC_ID_SZ           18
 #define BOARD_PRODUCT_ID_SZ     32
 
 #define USB_COMP_MAGIC     "USB_COMP!"
 #define USB_COMP_MAGIC_SIZE     10
 #define COMPOSITION_CMDLINE_LEN     96
 #define USB_COMPOSITION_INFO_MAX     128
-extern CHAR8 UsbCompositionCmdline[COMPOSITION_CMDLINE_LEN];
 
+struct usb_composition {
+        CHAR8 magic[USB_COMP_MAGIC_SIZE];
+        CHAR8 pid[USB_PID_SZ];
+        CHAR8 product_id[BOARD_PRODUCT_ID_SZ];
+        CHAR8 UsbMacId[USB_MAC_ID_SZ];
+};
+
+extern CHAR8 UsbCompositionCmdline[COMPOSITION_CMDLINE_LEN];
 
 BOOLEAN EarlyUsbInitEnabled (VOID) ;
 BOOLEAN IsUsbQtiPartitionPresent (VOID);
