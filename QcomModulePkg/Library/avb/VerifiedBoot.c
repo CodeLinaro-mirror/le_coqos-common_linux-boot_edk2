@@ -1379,8 +1379,12 @@ LoadImageAndAuthVB2 (BootInfo *Info, BOOLEAN HibernationResume,
   AvbSlotVerifyFlags VerifyFlags =
       AllowVerificationError ? AVB_SLOT_VERIFY_FLAGS_ALLOW_VERIFICATION_ERROR
                              : AVB_SLOT_VERIFY_FLAGS_NONE;
+#ifndef HOS_VIRT
   AvbHashtreeErrorMode VerityFlags =
       AVB_HASHTREE_ERROR_MODE_MANAGED_RESTART_AND_EIO;
+#else
+  AvbHashtreeErrorMode VerityFlags = AVB_HASHTREE_ERROR_MODE_RESTART;
+#endif
   CHAR8 Digest[AVB_SHA256_DIGEST_SIZE];
   #ifndef AUTO_VIRT_ABL
   BOOLEAN UpdateRollback = FALSE;
