@@ -47,15 +47,11 @@ platform_dt_absolute_match (struct dt_entry *cur_dt_entry,
 STATIC struct dt_entry *
 platform_dt_match_best (struct dt_entry_node *dt_list);
 
-#ifdef HOS_VIRT // TODO - remove this case after dtbo will be properly implemented
-STATIC BOOLEAN DtboNeed = FALSE;
-#else
 #ifndef AUTO_VIRT_ABL
 STATIC BOOLEAN DtboNeed = TRUE;
 #else
 STATIC BOOLEAN DtboNeed = FALSE;
 #endif
-#endif // HOS_VIRT
 
 STATIC INT32 DtboIdx = INVALID_PTN;
 INT32 GetDtboIdx (VOID)

@@ -217,6 +217,9 @@
   !if $(HOS_VIRT)
       GCC:*_*_*_CC_FLAGS = -DHOS_VIRT
   !endif
+  !if $(HOS_VIRT_DTB_OVERLAY_ENABLED)
+      GCC:*_*_*_CC_FLAGS = -DHOS_VIRT_DTB_OVERLAY_ENABLED
+  !endif
 
 
 [PcdsFixedAtBuild.common]
