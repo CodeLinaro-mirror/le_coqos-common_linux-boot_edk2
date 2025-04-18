@@ -44,6 +44,13 @@
 
 #include <LinuxLoaderLib.h>
 
+#define PAGE_SIZE 4096
+#define CDT_MAGIC "CDT"
+#define CDT_PLATFORM_ID_OFFSET 19
+#define CDT_PLATFORM_MAJOR_ID_OFFSET 20
+#define CDT_PLATFORM_MINOR_ID_OFFSET 21
+#define CDT_PLATFORM_SUBTYPE_OFFSET 22
+
 STATIC struct BoardInfo platform_board_info;
 
 STATIC CONST CHAR8 *DeviceType[] = {
@@ -237,6 +244,7 @@ STATIC EFI_STATUS
 GetPlatformInfo (struct BoardInfo *platform_board_info)
 {
   EFI_STATUS eResult;
+#ifndef HOS_VIRT
   EFI_PLATFORMINFO_PROTOCOL *hPlatformInfoProtocol;
 
   eResult = gBS->LocateProtocol (&gEfiPlatformInfoProtocolGuid, NULL,
@@ -252,7 +260,47 @@ GetPlatformInfo (struct BoardInfo *platform_board_info)
     AsciiPrint ("Error: GetPlatformInfo failed.\n");
     goto endtest;
   }
+#else
+  VOID *Buffer = NULL;
+  UINT32 Size = PAGE_SIZE;
+  CHAR16 *Pname = L"cdt";
 
+  Buffer = AllocateZeroPool (Size);
+
+  if (Buffer == NULL) {
+    DEBUG ((EFI_D_ERROR, "Failed to allocate memory for platform info\n"));
+    return EFI_OUT_OF_RESOURCES;
+  }
+
+  eResult = LoadImageFromPartition (Buffer, &Size, Pname);
+  if (eResult != EFI_SUCCESS) {
+    DEBUG ((EFI_D_ERROR, "Failed to load platform info\n"));
+    FreePool (Buffer);
+    return eResult;
+  }
+
+  if (0 != AsciiStrnCmp ((CHAR8 *)Buffer, CDT_MAGIC, AsciiStrLen (CDT_MAGIC))) {
+    DEBUG ((EFI_D_ERROR, "ERROR: CDT magic does not match\n"));
+    FreePool (Buffer);
+    return EFI_NOT_FOUND;
+  }
+
+  platform_board_info->PlatformInfo.platform =
+    *((UINT8 *)Buffer + CDT_PLATFORM_ID_OFFSET);
+
+  platform_board_info->PlatformInfo.version =
+    (*((UINT8 *)Buffer + CDT_PLATFORM_MAJOR_ID_OFFSET) << 16) |
+    *((UINT8 *)Buffer + CDT_PLATFORM_MINOR_ID_OFFSET);
+
+  platform_board_info->PlatformInfo.subtype =
+    *((UINT8 *)Buffer + CDT_PLATFORM_SUBTYPE_OFFSET);
+
+  /* TODO - identify location of following parameters */
+  platform_board_info->PlatformInfo.fusion = FALSE;
+  platform_board_info->PlatformInfo.OEMVariantID = 0;
+
+  FreePool (Buffer);
+#endif
   if (platform_board_info->PlatformInfo.platform >=
       EFI_PLATFORMINFO_NUM_TYPES) {
     AsciiPrint ("Error: Unknown platform type (%d).\n",
