@@ -59,6 +59,7 @@
 #include "Recovery.h"
 #include "LECmdLine.h"
 #include "EarlyEthernet.h"
+#include "DeviceInfoVirt.h"
 
 #ifdef QSPA_BOOTCONFIG_ENABLE
 #define MAX_PART_NAME_LEN 40
@@ -692,6 +693,53 @@ Unsupported:
   return EFI_UNSUPPORTED;
 }
 
+#ifdef HOS_VIRT
+STATIC
+EFI_STATUS
+GetHosSerialNumber (VOID *fdt, CHAR8 *StrSerialNum, UINT32 Len) {
+  INT32 NodeOffset;
+  INT32 PropLen;
+  CONST UINT64 *PropVal = NULL;
+  UINT64 Address;
+  UINT64 Size;
+  EFI_STATUS Status;
+  DeviceInfoVirtT DevInf;
+
+  if (fdt == NULL) {
+    DEBUG ((EFI_D_ERROR, "Invalid device tree pointer\n"));
+    return EFI_INVALID_PARAMETER;
+  }
+
+  NodeOffset = FdtPathOffset (fdt, "/reserved-memory/android_dev_info");
+
+  PropVal = fdt_getprop (fdt, NodeOffset, "reg", &PropLen);
+
+  if (PropVal == NULL || PropLen < (2 * sizeof(Address))) {
+    return EFI_NOT_FOUND;
+  }
+
+  Address = fdt64_to_cpu (*PropVal);
+  Size = fdt64_to_cpu (*(PropVal+1));
+
+  if (Size < sizeof(DevInf)) {
+    DEBUG ((EFI_D_ERROR, "Invalid mem size for virt dev info\n"));
+    return EFI_INVALID_PARAMETER;
+  }
+
+  Status = ReadDeviceInfo (Address, &DevInf);
+
+  if (Status != EFI_SUCCESS) {
+    DEBUG ((EFI_D_ERROR, "Failed to read virt device info: %r \n", Status));
+    return Status;
+  }
+
+  AsciiSPrint (StrSerialNum, Len, "%a", DevInf.SerialNumber);
+  ToLower (StrSerialNum);
+
+  return EFI_SUCCESS;
+}
+#endif
+
 STATIC
 EFI_STATUS
 UpdateCmdLineParams (UpdateCmdLineParamList *Param, CHAR8 **FinalCmdLine,
@@ -1282,11 +1330,18 @@ UpdateCmdLine (BootParamlist *BootParamlistPtr,
   InitializeListHead (BootConfigListHead);
   CHAR8 *ModemPathStr = NULL;
 
-  Status = BoardSerialNum (StrSerialNum, sizeof (StrSerialNum));
+#ifdef HOS_VIRT
+  Status = GetHosSerialNumber (fdt, StrSerialNum, sizeof (StrSerialNum));
   if (Status != EFI_SUCCESS) {
-    DEBUG ((EFI_D_ERROR, "Error Finding board serial num: %x\n", Status));
-    return Status;
+#endif
+    Status = BoardSerialNum (StrSerialNum, sizeof (StrSerialNum));
+    if (Status != EFI_SUCCESS) {
+      DEBUG ((EFI_D_ERROR, "Error Finding board serial num: %x\n", Status));
+      return Status;
+    }
+#ifdef HOS_VIRT
   }
+#endif
 
   if (CmdLine && CmdLine[0]) {
     CmdLineLen = AsciiStrLen (CmdLine);
