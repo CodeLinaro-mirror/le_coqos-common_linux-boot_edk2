@@ -68,6 +68,8 @@
 #define RM_VMID     255
 #define PVMFW_CONFIG_MAX_BLOBS 2
 
+#define KERNEL_ALIGN 0x200000
+
 STATIC QCOM_SCM_MODE_SWITCH_PROTOCOL *pQcomScmModeSwitchProtocol = NULL;
 STATIC BOOLEAN BootDevImage;
 STATIC BOOLEAN RecoveryHasNoKernel = FALSE;
@@ -286,6 +288,8 @@ UpdateBootParams (BootParamlist *BootParamlistPtr)
     }
     DEBUG ((EFI_D_VERBOSE, "calculating dynamic offsets\n"));
   }
+
+  BootParamlistPtr->KernelLoadAddr += KERNEL_ALIGN - (BootParamlistPtr->KernelLoadAddr % KERNEL_ALIGN);
 
   /* Allocate buffer for ramdisk and tags area, based on ramdisk actual size
      and DT maximum supported size. This allows best possible utilization
