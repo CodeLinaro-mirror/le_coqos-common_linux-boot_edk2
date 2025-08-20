@@ -269,6 +269,14 @@ LinuxLoaderEntry (IN EFI_HANDLE ImageHandle, IN EFI_SYSTEM_TABLE *SystemTable)
     goto flashless_boot;
   }
 
+#ifdef HOS_VIRT
+  Status = ClearKeymasterData ();
+  if (Status != EFI_SUCCESS) {
+    DEBUG ((EFI_D_ERROR, "Failed to clear keymaster data: %r\n", Status));
+    goto stack_guard_update_default;
+  }
+#endif
+
   // Initialize verified boot & Read Device Info
   Status = DeviceInfoInit ();
   if (Status != EFI_SUCCESS) {
