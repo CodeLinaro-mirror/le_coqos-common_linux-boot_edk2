@@ -143,10 +143,12 @@ STATIC CHAR8 *AndroidBootDtbIdx = " androidboot.dtb_idx=";
 STATIC CHAR8 *AndroidBootForceNormalBoot =
                                       " androidboot.force_normal_boot=";
 CHAR8 BootForceNormalBoot = '0';
+#ifndef HOS_VIRT
 STATIC CONST CHAR8 *AndroidBootFstabSuffix =
                                       " androidboot.fstab_suffix=";
 STATIC CHAR8 *FstabSuffixEmmc = "emmc";
 STATIC CHAR8 *FstabSuffixDefault = "default";
+#endif
 
 /* Memory offline arguments */
 STATIC CHAR8 *MemOff = " mem=";
@@ -741,13 +743,13 @@ UpdateCmdLineParams (UpdateCmdLineParamList *Param, CHAR8 **FinalCmdLine,
 
     Src = Param->BootDevBuf;
     AsciiStrCatS (Dst, MaxCmdLineLen, Src);
-
+#ifndef HOS_VIRT
     Src = Param->AndroidBootFstabSuffix;
     AsciiStrCatS (Dst, MaxCmdLineLen, Src);
 
     Src = Param->FstabSuffix;
     AsciiStrCatS (Dst, MaxCmdLineLen, Src);
-
+#endif
     /* Dynamic partition append boot_devices for super partition */
     if (IsDynamicPartitionSupport ()) {
       Src = DynamicBootDeviceCmdLine;
@@ -1259,7 +1261,9 @@ UpdateCmdLine (BootParamlist *BootParamlistPtr,
   INT32 DtbIdx = INVALID_PTN;
   CHAR8 *LEVerityCmdLine = NULL;
   UINT32 LEVerityCmdLineLen = 0;
+#ifndef HOS_VIRT
   CHAR8 RootDevStr[BOOT_DEV_NAME_SIZE_MAX];
+#endif
   CHAR8 MemOffAmt[MEM_OFF_SIZE];
   BOOLEAN BootConfigFlag = FALSE;
   CHAR8 UsbCompositionCmdline[COMPOSITION_CMDLINE_LEN]= "\0";
@@ -1593,7 +1597,7 @@ UpdateCmdLine (BootParamlist *BootParamlistPtr,
     ADD_PARAM_LEN (BootConfigFlag, sizeof (BootForceNormalBoot),
                    CmdLineLen, BootConfigLen);
   }
-
+#ifndef HOS_VIRT
   ParamLen = AsciiStrLen (AndroidBootFstabSuffix);
   BootConfigFlag = IsAndroidBootParam (AndroidBootFstabSuffix, ParamLen,
                                        HeaderVersion);
@@ -1614,7 +1618,7 @@ UpdateCmdLine (BootParamlist *BootParamlistPtr,
   ADD_PARAM_LEN (BootConfigFlag, AsciiStrLen (Param.FstabSuffix),
                  CmdLineLen,
                  BootConfigLen);
-
+#endif
   Status = GetMemoryLimit (fdt, MemOffAmt);
   /* Don't override "mem" argument if coded into boot image */
   if (Status == EFI_SUCCESS &&
