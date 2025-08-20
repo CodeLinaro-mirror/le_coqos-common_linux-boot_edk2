@@ -70,6 +70,8 @@
 
 #define KERNEL_ALIGN 0x200000
 
+#define DTB_PAD_SIZE 2048
+
 STATIC QCOM_SCM_MODE_SWITCH_PROTOCOL *pQcomScmModeSwitchProtocol = NULL;
 STATIC BOOLEAN BootDevImage;
 STATIC BOOLEAN RecoveryHasNoKernel = FALSE;
@@ -470,7 +472,9 @@ ApplyOverlay (BootParamlist *BootParamlistPtr,
               struct fdt_entry_node *DtsList)
 {
   VOID *FinalDtbHdr = AppendedDtHdr;
+#ifndef HOS_VIRT
   VOID *TmpDtbHdr = NULL;
+#endif
   UINT64 ApplyDTStartTime = GetTimerCountms ();
 
   if (BootParamlistPtr == NULL ||
@@ -483,6 +487,7 @@ ApplyOverlay (BootParamlist *BootParamlistPtr,
     goto out;
   }
 
+#ifndef HOS_VIRT
   if (!pre_overlay_malloc ()) {
     DEBUG ((EFI_D_ERROR,
            "ApplyOverlay: Unable to Allocate Pre Buffer for Overlay\n"));
@@ -503,6 +508,83 @@ ApplyOverlay (BootParamlist *BootParamlistPtr,
     DEBUG ((EFI_D_ERROR, "ApplyOverlay: ufdt apply overlay failed\n"));
     return EFI_NOT_FOUND;
   }
+#else
+  struct fdt_entry_node *List = DtsList;
+  UINT32 fdt_alloc_size = fdt_totalsize(AppendedDtHdr);
+  INTN Ret;
+  INT32 NodeOffset = 0;
+  INT32 PropLen = 0;
+  CONST CHAR8 *PropVal = NULL;
+  UINTN MaxCmdLineLen = BOOT_ARGS_SIZE +
+                        BOOT_EXTRA_ARGS_SIZE + VENDOR_BOOT_ARGS_SIZE;
+  UINT32 NewCmdLineLen = 0;
+
+  while (List != NULL) {
+    Ret = fdt_check_header ((VOID *)List->address);
+    if (Ret) {
+      DEBUG ((EFI_D_ERROR, "ERROR: Invalid device tree header...\n"));
+      return EFI_NOT_FOUND;
+    }
+    if (List->size != fdt_totalsize(List->address)) {
+      DEBUG ((EFI_D_ERROR, "ERROR: Size mismatch\n"));
+      return EFI_NOT_FOUND;
+    }
+    fdt_alloc_size += List->size;
+    List = List->next;
+  }
+
+  fdt_alloc_size = ADD_OF (fdt_alloc_size, DTB_PAD_SIZE);
+  FinalDtbHdr = AllocateZeroPool (fdt_alloc_size);
+  if (FinalDtbHdr == NULL) {
+    DEBUG ((EFI_D_ERROR, "ApplyOverlay: Unable to Allocate Buffer\n"));
+    return EFI_OUT_OF_RESOURCES;
+  }
+
+  Ret = fdt_open_into (AppendedDtHdr, FinalDtbHdr, fdt_alloc_size);
+  if (Ret != 0) {
+    DEBUG ((EFI_D_ERROR, "ERROR: Failed to move dtb buffer: %d\n", Ret));
+    FreePool (FinalDtbHdr);
+    return EFI_LOAD_ERROR;
+  }
+
+  List = DtsList;
+
+  while (List != NULL) {
+    Ret = fdt_overlay_apply(FinalDtbHdr, (VOID *)List->address);
+    if (0 != Ret) {
+      DEBUG ((EFI_D_ERROR, "Fail to apply Dt overlay: %d\n", Ret));
+      FreePool (FinalDtbHdr);
+      return EFI_LOAD_ERROR;
+    }
+    List = List->next;
+  }
+  DeleteDtList (&DtsList);
+  List = NULL;
+
+  /* append bootargs_ext to cmdline which eventually will be added to bootargs */
+  NodeOffset = FdtPathOffset (FinalDtbHdr, "/chosen");
+  if (NodeOffset > 0) {
+    PropVal = fdt_getprop (FinalDtbHdr, NodeOffset, "bootargs_ext", &PropLen);
+
+    if (PropVal == NULL) {
+      DEBUG ((EFI_D_INFO, "No bootargs_ext property\n"));
+    } else {
+
+      NewCmdLineLen = AsciiStrLen (BootParamlistPtr->CmdLine) + PropLen + 1;
+
+      if (NewCmdLineLen > MaxCmdLineLen) {
+        DEBUG ((EFI_D_ERROR, "No space for bootargs_ext append\n"));
+        FreePool (FinalDtbHdr);
+        return EFI_BUFFER_TOO_SMALL;
+      }
+
+      AsciiStrCatS (BootParamlistPtr->CmdLine, MaxCmdLineLen, " ");
+      AsciiStrCatS (BootParamlistPtr->CmdLine, MaxCmdLineLen, PropVal);
+    }
+  } else {
+      DEBUG ((EFI_D_INFO, "No chosen node found\n"));
+  }
+#endif
 
 out:
   if ((BootParamlistPtr->RamdiskLoadAddr -
@@ -510,6 +592,9 @@ out:
             fdt_totalsize (FinalDtbHdr)) {
     DEBUG ((EFI_D_ERROR,
            "ApplyOverlay: After overlay DTB size exceeded than supported\n"));
+#ifdef HOS_VIRT
+    FreePool (FinalDtbHdr);
+#endif
     return EFI_UNSUPPORTED;
   }
   /* If DeviceTreeLoadAddr == AppendedDtHdr
@@ -519,7 +604,11 @@ out:
   gBS->CopyMem ((VOID *)BootParamlistPtr->DeviceTreeLoadAddr,
                 FinalDtbHdr,
                 fdt_totalsize (FinalDtbHdr));
+#ifndef HOS_VIRT
   post_overlay_free ();
+#else
+  FreePool (FinalDtbHdr);
+#endif
   DEBUG ((EFI_D_INFO, "Apply Overlay total time: %lu ms \n",
         GetTimerCountms () - ApplyDTStartTime));
   return EFI_SUCCESS;
@@ -530,55 +619,6 @@ GetNumberOfPages (UINT32 ImageSize, UINT32 PageSize)
 {
    return (ImageSize + PageSize - 1) / PageSize;
 }
-
-#ifdef HOS_VIRT
-STATIC EFI_STATUS
-ApplyHosDtOverlay (VOID *Fdt, BootParamlist *BootParamlistPtr) {
-  INT32 NodeOffset;
-  INT32 PropLen;
-  CONST CHAR8 *PropVal = NULL;
-  UINT32 NewCmdLineLen = 0;
-  UINTN MaxCmdLineLen = BOOT_ARGS_SIZE +
-                        BOOT_EXTRA_ARGS_SIZE + VENDOR_BOOT_ARGS_SIZE;
-  VOID *HosFdt = (VOID *)PcdGet64 (PcdHosDeviceTreeAddress);
-
-  if (Fdt == NULL || BootParamlistPtr == NULL) {
-    DEBUG ((DEBUG_ERROR, "Invalid parameter\n"));
-    return EFI_INVALID_PARAMETER;
-  }
-
-  if (HosFdt == NULL) {
-    DEBUG ((DEBUG_ERROR, "Invalid HosDt address\n"));
-    return EFI_INVALID_PARAMETER;
-  }
-
-  if (0 != fdt_overlay_apply(Fdt, HosFdt)) {
-    DEBUG ((DEBUG_ERROR, "Fail to apply HOS Dt overlay\n"));
-    return EFI_LOAD_ERROR;
-  }
-
-  /* append bootargs_ext to bootargs */
-  NodeOffset = FdtPathOffset (Fdt, "/chosen");
-  PropVal = fdt_getprop (Fdt, NodeOffset, "bootargs_ext", &PropLen);
-
-  if (PropVal == NULL) {
-    DEBUG ((DEBUG_ERROR, "No bootargs_ext property\n"));
-    return EFI_SUCCESS;
-  }
-
-  NewCmdLineLen = AsciiStrLen (BootParamlistPtr->CmdLine) + PropLen + 1;
-
-  if (NewCmdLineLen > MaxCmdLineLen) {
-    DEBUG ((DEBUG_ERROR, "No space for bootargs_ext append\n"));
-    return EFI_BUFFER_TOO_SMALL;
-  }
-
-  AsciiStrCatS (BootParamlistPtr->CmdLine, MaxCmdLineLen, " ");
-  AsciiStrCatS (BootParamlistPtr->CmdLine, MaxCmdLineLen, PropVal);
-
-  return EFI_SUCCESS;
-}
-#endif
 
 STATIC EFI_STATUS
 DTBImgCheckAndAppendDT (BootInfo *Info, BootParamlist *BootParamlistPtr)
@@ -768,7 +808,6 @@ DTBImgCheckAndAppendDT (BootInfo *Info, BootParamlist *BootParamlistPtr)
     }
   } else {
 
-#ifndef HOS_VIRT
 #ifdef AUTO_VIRT_ABL
     /* For ABL running in a VM, we fetch SOC device tree address
      * from virtialized UEFI directly.
@@ -793,28 +832,16 @@ DTBImgCheckAndAppendDT (BootInfo *Info, BootParamlist *BootParamlistPtr)
                   "Error: Appended Soc Device Tree blob not found\n"));
       return EFI_NOT_FOUND;
     }
+#if defined (HOS_VIRT) && defined (HOS_VIRT_DTB_OVERLAY_ENABLED)
+    VOID *HosFdt = (VOID *)PcdGet64 (PcdHosDeviceTreeAddress);
+    /* Insert HOS specific dt overlay on to overlay list to apply */
+    if (!AppendToDtList (&DtsList, (fdt64_t)HosFdt, fdt_totalsize (HosFdt))) {
+      DEBUG ((EFI_D_ERROR,
+              "Unable to Allocate buffer for HOS Overlay DT\n"));
+      return EFI_OUT_OF_RESOURCES;
+    }
 #endif
-#else // HOS_VIRT
-    /* TODO - read vendor dtb first and allocate new only if not exist */
-    VOID *FdtBase = AllocateZeroPool(0x10000);
-
-    if (FdtBase == NULL) {
-      DEBUG ((DEBUG_ERROR, "Fail to allocate memory\n"));
-      return EFI_OUT_OF_RESOURCES;
-    }
-
-    if (0 != fdt_create_empty_tree(FdtBase, 0x10000)) {
-      DEBUG ((DEBUG_ERROR, "Fail to create empty device tree\n"));
-      return EFI_OUT_OF_RESOURCES;
-    }
-
-    SocDtb = FdtBase;
-
-    Status = ApplyHosDtOverlay (SocDtb, BootParamlistPtr);
-    if (Status != EFI_SUCCESS) {
-      return Status;
-    }
-#endif // HOS_VIRT
+#endif
 
     /*Check do we really need to gothrough DTBO or not*/
     DtboCheckNeeded = GetDtboNeeded ();
