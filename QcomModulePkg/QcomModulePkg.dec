@@ -182,3 +182,4 @@
   gQcomTokenSpaceGuid.EnableDdrRegion|TRUE|BOOLEAN|0x0001500D
   gQcomTokenSpaceGuid.EnableUpdateRankChannel|FALSE|BOOLEAN|0x0001500E
   gQcomTokenSpaceGuid.EnableForceBootAlternateSlot|TRUE|BOOLEAN|0x0001500F
+  gQcomTokenSpaceGuid.PcdHosDeviceTreeAddress|0x180100000|UINT64|0x00015010

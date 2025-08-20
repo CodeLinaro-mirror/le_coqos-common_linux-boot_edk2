@@ -220,6 +220,7 @@
 	gQcomTokenSpaceGuid.EnableDdrRegion
 	gQcomTokenSpaceGuid.EnableUpdateRankChannel
     gQcomTokenSpaceGuid.EnableForceBootAlternateSlot
+	gQcomTokenSpaceGuid.PcdHosDeviceTreeAddress
 
 [Depex]
 	TRUE
