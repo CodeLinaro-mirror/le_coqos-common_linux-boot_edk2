@@ -213,6 +213,9 @@
   !if $(AUTO_VIRT_ABL)
       GCC:*_*_*_CC_FLAGS = -DAUTO_VIRT_ABL
   !endif
+  !if $(HOS_VIRT)
+      GCC:*_*_*_CC_FLAGS = -DHOS_VIRT
+  !endif
 
 
 [PcdsFixedAtBuild.common]

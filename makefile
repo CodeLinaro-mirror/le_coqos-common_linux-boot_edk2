@@ -321,6 +321,12 @@ ifeq "$(CLANG_NEED_EXTRA_DLINK_FLAGS)" "true"
 	export CLANG_EXTRA_DLINK_FLAGS := -Wl,--no-relax -Wl,--apply-dynamic-relocs
 endif
 
+ifeq ($(HOS_VIRT), 1)
+	HOS_VIRT := 1
+else
+	HOS_VIRT := 0
+endif
+
 .PHONY: all cleanall srpm
 
 all: ABL_FV_ELF
@@ -377,6 +383,7 @@ ABL_FV_IMG: $(EDK_TOOLS_PATH_MARK_FILE)
 	-D QSPA_BOOTCONFIG_ENABLE=$(QSPA_BOOTCONFIG_ENABLE) \
 	-D AUTO_VIRT_ABL=$(AUTO_VIRT_ABL) \
 	-D DDR_SUPPORTS_SCT_CONFIG=$(DDR_SUPPORTS_SCT_CONFIG) \
+	-D HOS_VIRT=$(HOS_VIRT) \
 	-j build_modulepkg.log $*
 
 	cp $(BUILD_ROOT)/FV/FVMAIN_COMPACT.Fv $(ABL_FV_IMG)
