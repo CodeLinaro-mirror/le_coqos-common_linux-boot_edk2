@@ -49,6 +49,7 @@
 ################################################################################
 [Includes.common]
   Include
+  Include/IndustryStandard
   Include/Library
   Library
   Library/avb/
@@ -183,3 +184,10 @@
   gQcomTokenSpaceGuid.EnableUpdateRankChannel|FALSE|BOOLEAN|0x0001500E
   gQcomTokenSpaceGuid.EnableForceBootAlternateSlot|TRUE|BOOLEAN|0x0001500F
   gQcomTokenSpaceGuid.PcdHosDeviceTreeAddress|0x180100000|UINT64|0x00015010
+
+[PcdsFeatureFlag]
+  ## Indicates if the AndroidBootCtlLib should recover boot control header.<BR><BR>
+  #   TRUE  - AndroidBootCtlLib will generate new header and write to corresponding block device. And continue boot from slot 0.<BR>
+  #   FALSE - If BootCtl header is corrupted AndroidBootCtlLib won't update it and boot from slot 0.<BR>
+  # @Prompt Enable update BootCtl header recovery.
+  gQcomTokenSpaceGuid.PcdEnableAndroidBootCtlHeaderRecovery|FALSE|BOOLEAN|0x00015013

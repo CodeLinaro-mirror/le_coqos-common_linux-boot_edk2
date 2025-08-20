@@ -88,6 +88,7 @@
   AvbLib|QcomModulePkg/Library/avb/AvbLib.inf
   AesLib|QcomModulePkg/Library/aes/AesLib.inf
   Lz4Lib|QcomModulePkg/Library/lz4/lib/Lz4Lib.inf
+  AndroidBootCtlLib|QcomModulePkg/Library/AndroidBootCtlLib/AndroidBootCtlLib.inf
 
 [LibraryClasses.ARM]
   ArmLib|ArmPkg/Library/ArmLib/ArmBaseLib.inf
@@ -231,6 +232,12 @@
   gEfiMdePkgTokenSpaceGuid.PcdDebugPrintErrorLevel|0x80000042
   gEfiMdePkgTokenSpaceGuid.PcdReportStatusCodePropertyMask|0x06
 
+[PcdsFeatureFlag.common]
+
+!if $(TARGET) == RELEASE
+  gQcomTokenSpaceGuid.PcdEnableAndroidBootCtlHeaderRecovery|TRUE
+!endif
+
 ################################################################################
 #
 # Components Section - list of all EDK II Modules needed by this Platform
@@ -263,4 +270,5 @@
 			AesLib|QcomModulePkg/Library/aes/AesLib.inf
 			UbsanLib|QcomModulePkg/Library/UbsanLib/UbsanLib.inf
 			Lz4Lib|QcomModulePkg/Library/lz4/lib/Lz4Lib.inf
+			AndroidBootCtlLib|QcomModulePkg/Library/AndroidBootCtlLib/AndroidBootCtlLib.inf
 	}

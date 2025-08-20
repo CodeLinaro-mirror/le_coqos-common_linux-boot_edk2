@@ -112,6 +112,7 @@
 	EarlyEthernet.c
 	EarlyUsbInit.c
 	DeviceInfoVirt.c
+	AndroidBootMisc.c
 
 [Packages]
 	ArmPkg/ArmPkg.dec
@@ -140,6 +141,7 @@
 	StackCanary
 	AvbLib
 	UbsanLib
+	AndroidBootCtlLib
 
 [LibraryClasses.AARCH64]
 	AesLib
@@ -204,6 +206,7 @@
 	gEfiKernelProtocolGuid
 	gEfiDisplayPowerStateProtocolGuid
 	gEfiSoftSkuProtocolGuid
+	gEfiPartitionInfoProtocolGuid
 
 [FixedPcd]
 	gArmTokenSpaceGuid.PcdSystemMemoryBase

@@ -297,7 +297,9 @@ LinuxLoaderEntry (IN EFI_HANDLE ImageHandle, IN EFI_SYSTEM_TABLE *SystemTable)
   MultiSlotBoot = PartitionHasMultiSlot ((CONST CHAR16 *)L"boot");
   if (MultiSlotBoot) {
     DEBUG ((EFI_D_VERBOSE, "Multi Slot boot is supported\n"));
+#ifndef HOS_VIRT
     FindPtnActiveSlot ();
+#endif
   }
 
   Status = GetKeyPress (&KeyPressed);
