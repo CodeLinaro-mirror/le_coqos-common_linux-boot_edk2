@@ -188,7 +188,7 @@ BaseMem (UINT64 *BaseMemory)
   }
   *BaseMemory = SmallestBase;
 #endif
-  DEBUG ((EFI_D_INFO, "Memory Base Address: 0x%x\n", *BaseMemory));
+  DEBUG ((EFI_D_INFO, "Memory Base Address: 0x%lx\n", *BaseMemory));
 
   return Status;
 }
