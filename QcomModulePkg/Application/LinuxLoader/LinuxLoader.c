@@ -401,9 +401,11 @@ flashless_boot:
   DEBUG ((EFI_D_INFO, "Fastboot=%d, Recovery:%d\n",
                                           BootIntoFastboot, BootIntoRecovery));
   DEBUG ((EFI_D_INFO, "SilentBoot Mode:%u\n", SilentBootMode));
+#ifndef HOS_VIRT
   if (!GetVmData ()) {
     DEBUG ((EFI_D_ERROR, "VM Hyp calls not present\n"));
   }
+#endif
 
   if (BootIntoFastboot) {
       goto fastboot;
