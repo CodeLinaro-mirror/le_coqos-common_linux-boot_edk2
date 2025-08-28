@@ -352,9 +352,7 @@ KeyMasterSetRotAndBootState (KMRotAndBootState *BootState)
   KMSetRotRsp RotRsp = {0};
   KMSetBootStateReq BootStateReq = {0};
   KMSetBootStateRsp BootStateRsp = {0};
-#ifndef AUTO_VIRT_ABL
-  BOOLEAN secure_device = FALSE;
-#endif
+
   if (BootState == NULL) {
     DEBUG ((EFI_D_ERROR, "Invalid parameter BootState\n"));
     return EFI_INVALID_PARAMETER;
@@ -469,28 +467,8 @@ KeyMasterSetRotAndBootState (KMRotAndBootState *BootState)
   }
   DEBUG ((EFI_D_INFO, "KeyMasterSetRotAndBootState Set Boot State success\n"));
 
-#ifndef AUTO_VIRT_ABL
-  /* Provide boot tamper state to TZ */
-  if (((Status = IsSecureDevice (&secure_device)) == EFI_SUCCESS) &&
-      secure_device && (BootState->Color != GREEN)) {
-    if (AllowSetFuse ()) {
-      Status = SetFuse (TZ_HLOS_IMG_TAMPER_FUSE);
-      if (Status != EFI_SUCCESS) {
-        DEBUG ((EFI_D_ERROR, "KeyMasterSetRotAndBootState: "
-                             "SetFuse (TZ_HLOS_IMG_TAMPER_FUSE) fails!\n"));
-        return Status;
-      }
-      Status = SetFuse (TZ_HLOS_TAMPER_NOTIFY_FUSE);
-      if (Status != EFI_SUCCESS) {
-        DEBUG ((EFI_D_ERROR, "KeyMasterSetRotAndBootState: "
-                             "SetFuse (TZ_HLOS_TAMPER_NOTIFY_FUSE) fails!\n"));
-        return Status;
-      }
-    }
-  }
-#endif
-
   DEBUG ((EFI_D_VERBOSE, "KeyMasterSetRotAndBootState success\n"));
+
   return Status;
 }
 
