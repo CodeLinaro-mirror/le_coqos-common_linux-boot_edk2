@@ -48,7 +48,7 @@ STATIC struct dt_entry *
 platform_dt_match_best (struct dt_entry_node *dt_list);
 
 #ifndef AUTO_VIRT_ABL
-STATIC BOOLEAN DtboNeed = TRUE;
+STATIC BOOLEAN DtboNeed = FALSE;
 #else
 STATIC BOOLEAN DtboNeed = FALSE;
 #endif

@@ -821,6 +821,7 @@ DTBImgCheckAndAppendDT (BootInfo *Info, BootParamlist *BootParamlistPtr)
                           NULL, &DataSize, &U64SocDtb);
     SocDtb = (VOID *)U64SocDtb;
 #else
+#if 0
     /*It is the case of DTB overlay Get the Soc specific dtb */
     SocDtb = GetSocDtb (ImageBuffer,
          ImageSize,
@@ -832,6 +833,20 @@ DTBImgCheckAndAppendDT (BootInfo *Info, BootParamlist *BootParamlistPtr)
                   "Error: Appended Soc Device Tree blob not found\n"));
       return EFI_NOT_FOUND;
     }
+#else
+    /* TODO - remove it once when correct DTB is created */
+    DEBUG ((DEBUG_ERROR, "Allocating dummy DTB\n"));
+    VOID *FdtBase = AllocateZeroPool(0x20000);
+    if (FdtBase == NULL) {
+      DEBUG ((DEBUG_ERROR, "Fail to allocate memory\n"));
+      return EFI_OUT_OF_RESOURCES;
+    }
+    if (0 != fdt_create_empty_tree(FdtBase, 0x20000)) {
+      DEBUG ((DEBUG_ERROR, "Fail to create empty device tree\n"));
+      return EFI_OUT_OF_RESOURCES;
+    }
+    SocDtb = FdtBase;
+#endif
 #if defined (HOS_VIRT) && defined (HOS_VIRT_DTB_OVERLAY_ENABLED)
     VOID *HosFdt = (VOID *)PcdGet64 (PcdHosDeviceTreeAddress);
     /* Insert HOS specific dt overlay on to overlay list to apply */
