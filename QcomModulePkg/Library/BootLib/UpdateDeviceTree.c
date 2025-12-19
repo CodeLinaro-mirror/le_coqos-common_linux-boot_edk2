@@ -1365,6 +1365,10 @@ UpdateDeviceTree (VOID *fdt,
   UINT32 Index;
   UINT8 SCTConfig;
 
+  if (cmdline == NULL) {
+    DEBUG ((EFI_D_ERROR, "ERROR: Invalid command line ...\n"));
+    return EFI_INVALID_PARAMETER;
+  }
 
   /* Check the device tree header */
   ret = fdt_check_header (fdt) || fdt_check_header_ext (fdt);
