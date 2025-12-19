@@ -79,6 +79,11 @@ TxMpdatatoQhee (UINT64 *MpDataAddr, size_t MpDataSize)
   HypNotify->DtbAddress = MpDataAddr;
   HypNotify->DtbSize = MpDataSize;
 
+  if ((struct kernel64_hdr *)KernelLoadAddr == NULL) {
+    DEBUG ((EFI_D_ERROR, "Failed to get Kernel Load Address\n"));
+    return;
+  }
+
   DEBUG ((EFI_D_VERBOSE, "Kernel base address (%lx)\n", KernelLoadAddr));
   DEBUG ((EFI_D_VERBOSE, "Kernel mode check 32/64: KernelLoadAddr->magic_64 "
                          "(%x) KERNEL64_HDR_MAGIC = %x\n",
