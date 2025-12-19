@@ -36,6 +36,11 @@ GenerateBootCtl (
   ASSERT (AndroidBootCtl != NULL);
   DEBUG ((DEBUG_WARN, "Generate new boot control structure\n"));
 
+  if (AndroidBootCtl == NULL) {
+    DEBUG ((DEBUG_ERROR, "Invalid Android boot control\n"));
+    return;
+  }
+
   SetMem ((VOID *)AndroidBootCtl, sizeof(BOOT_CONTROL), 0);
 
   AndroidBootCtl->SlotSuffix[0] = '_';
@@ -93,6 +98,16 @@ HandleAndroidBootCtl (
 
   ASSERT (AndroidBootCtl != NULL);
   ASSERT (SlotIndex != NULL);
+
+  if (AndroidBootCtl == NULL) {
+    DEBUG ((DEBUG_ERROR, "Invalid Android boot control\n"));
+    return EFI_INVALID_PARAMETER;
+  }
+
+  if (SlotIndex == NULL) {
+    DEBUG ((DEBUG_ERROR, "Invalid SlotIndex parameter\n"));
+    return EFI_INVALID_PARAMETER;
+  }
 
   // if magic or crc is wrong generate new boot ctrl structure
   if (AndroidBootCtl->Magic != BOOT_CTRL_MAGIC) {
