@@ -52,6 +52,7 @@
   BUILD_TARGETS                  = DEBUG|RELEASE
   SKUID_IDENTIFIER               = DEFAULT
   FLASH_DEFINITION               = QcomModulePkg/QcomModulePkg.fdf
+  FIXED_DEBUG_PRINT_LEVEL        = 0x0
 
 [LibraryClasses.common]
   BaseStackCheckLib|MdePkg/Library/BaseStackCheckLib/BaseStackCheckLib.inf
@@ -234,6 +235,9 @@
   gEfiMdePkgTokenSpaceGuid.PcdDebugPropertyMask|0x2f
   gEfiMdePkgTokenSpaceGuid.PcdDebugPrintErrorLevel|0x80000042
   gEfiMdePkgTokenSpaceGuid.PcdReportStatusCodePropertyMask|0x06
+
+[PcdsFixedAtBuild]
+  gEfiMdePkgTokenSpaceGuid.PcdFixedDebugPrintErrorLevel|$(FIXED_DEBUG_PRINT_LEVEL)&(0xFFFFFFFF)
 
 [PcdsFeatureFlag.common]
 

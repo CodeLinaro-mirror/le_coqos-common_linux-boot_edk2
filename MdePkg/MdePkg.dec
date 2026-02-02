@@ -2074,7 +2074,7 @@
   #  BIT22 - Detailed debug message.<BR>
   #  BIT31 - Error message.<BR>
   # @Prompt Fixed Debug Message Print Level.
-  gEfiMdePkgTokenSpaceGuid.PcdFixedDebugPrintErrorLevel|0xFFFFFFFF|UINT32|0x30001016
+  gEfiMdePkgTokenSpaceGuid.PcdFixedDebugPrintErrorLevel|0x0|UINT32|0x30001016
 
   ## Indicates the control flow enforcement enabling state.
   #  If enabled, it uses control flow enforcement technology to prevent ROP or JOP.<BR><BR>
