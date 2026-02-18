@@ -39,11 +39,15 @@
 #include "BootLinux.h"
 #include "Reg.h"
 
-#define BS_INFO_OFFSET (0x6B0)
+#define BS_INFO_OFFSET (0x6D0)
 
-#ifndef HOS_VIRT
+#ifdef HOS_VIRT
+STATIC UINT64 SharedImemAddress = 0x146bf000u;
+STATIC UINT64 MpmTimerBase = 0xc221000u;
+#else
 STATIC UINT64 SharedImemAddress;
 STATIC UINT64 MpmTimerBase;
+#endif
 STATIC UINT64 BsImemAddress;
 
 VOID
@@ -113,14 +117,3 @@ BootStatsSetTimeStamp (BS_ENTRY BootStatId)
     }
   }
 }
-#else
-VOID
-BootStatsSetInitTimeStamp ()
-{
-}
-
-VOID
-BootStatsSetTimeStamp (BS_ENTRY BootStatId)
-{
-}
-#endif // HOS_VIRT
